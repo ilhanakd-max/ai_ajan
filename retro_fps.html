@@ -1,0 +1,2034 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Retro FPS - Doom64/Quake Inspired</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #000;
+            overflow: hidden;
+            font-family: 'Courier New', monospace;
+            user-select: none;
+        }
+        
+        #gameCanvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            image-rendering: pixelated;
+        }
+        
+        #hud {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 80px;
+            background: linear-gradient(to bottom, #2a2a2a 0%, #1a1a1a 100%);
+            border-top: 3px solid #4a4a4a;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            z-index: 100;
+        }
+        
+        .hud-item {
+            text-align: center;
+            color: #ff6600;
+            text-shadow: 2px 2px 0 #000;
+        }
+        
+        .hud-label {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 5px;
+        }
+        
+        .hud-value {
+            font-size: 32px;
+            font-weight: bold;
+            color: #ff6600;
+        }
+        
+        .health-value { color: #ff3333; }
+        .armor-value { color: #3366ff; }
+        .ammo-value { color: #ffcc00; }
+        
+        #crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 20px;
+            height: 20px;
+            z-index: 100;
+            pointer-events: none;
+        }
+        
+        #crosshair::before,
+        #crosshair::after {
+            content: '';
+            position: absolute;
+            background: #0f0;
+        }
+        
+        #crosshair::before {
+            width: 2px;
+            height: 20px;
+            left: 9px;
+            top: 0;
+        }
+        
+        #crosshair::after {
+            width: 20px;
+            height: 2px;
+            top: 9px;
+            left: 0;
+        }
+        
+        #menu {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        
+        #menu.hidden {
+            display: none;
+        }
+        
+        .menu-title {
+            font-size: 64px;
+            color: #ff6600;
+            text-shadow: 4px 4px 0 #8b0000, 8px 8px 0 #000;
+            margin-bottom: 40px;
+            letter-spacing: 8px;
+        }
+        
+        .menu-btn {
+            background: linear-gradient(to bottom, #4a4a4a 0%, #2a2a2a 100%);
+            border: 3px solid #666;
+            color: #ff6600;
+            padding: 15px 60px;
+            font-size: 24px;
+            font-family: 'Courier New', monospace;
+            cursor: pointer;
+            margin: 10px;
+            min-width: 300px;
+            text-transform: uppercase;
+            transition: all 0.2s;
+        }
+        
+        .menu-btn:hover {
+            background: linear-gradient(to bottom, #666 0%, #444 100%);
+            border-color: #ff6600;
+            color: #fff;
+        }
+        
+        #pauseMenu {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        
+        #pauseMenu.active {
+            display: flex;
+        }
+        
+        .damage-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, transparent 50%, rgba(255, 0, 0, 0.5) 100%);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 50;
+        }
+        
+        #weaponDisplay {
+            position: fixed;
+            bottom: 80px;
+            right: 20px;
+            width: 200px;
+            height: 150px;
+            z-index: 90;
+        }
+        
+        #messages {
+            position: fixed;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 200;
+            text-align: center;
+        }
+        
+        .message {
+            color: #ff6600;
+            font-size: 24px;
+            text-shadow: 2px 2px 0 #000;
+            margin: 10px 0;
+            animation: fadeOut 3s forwards;
+        }
+        
+        @keyframes fadeOut {
+            0% { opacity: 1; }
+            80% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+        
+        #minimap {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 150px;
+            height: 150px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 2px solid #444;
+            z-index: 100;
+        }
+        
+        .settings-panel {
+            background: #1a1a1a;
+            border: 3px solid #444;
+            padding: 30px;
+            margin: 20px;
+        }
+        
+        .setting-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 15px 0;
+            color: #ccc;
+        }
+        
+        .setting-row label {
+            font-size: 18px;
+        }
+        
+        input[type="range"] {
+            width: 200px;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    
+    <div id="crosshair"></div>
+    
+    <div class="damage-overlay" id="damageOverlay"></div>
+    
+    <div id="messages"></div>
+    
+    <canvas id="minimap" width="150" height="150"></canvas>
+    
+    <div id="hud">
+        <div class="hud-item">
+            <div class="hud-label">HEALTH</div>
+            <div class="hud-value health-value" id="healthValue">100</div>
+        </div>
+        <div class="hud-item">
+            <div class="hud-label">ARMOR</div>
+            <div class="hud-value armor-value" id="armorValue">0</div>
+        </div>
+        <div class="hud-item">
+            <div class="hud-label">AMMO</div>
+            <div class="hud-value ammo-value" id="ammoValue">50</div>
+        </div>
+        <div class="hud-item">
+            <div class="hud-label">SCORE</div>
+            <div class="hud-value" id="scoreValue">0</div>
+        </div>
+        <div class="hud-item">
+            <div class="hud-label">KILLS</div>
+            <div class="hud-value" id="killsValue">0</div>
+        </div>
+        <div class="hud-item">
+            <div class="hud-label">WAVE</div>
+            <div class="hud-value" id="waveValue">1</div>
+        </div>
+    </div>
+    
+    <div id="menu">
+        <div class="menu-title">RETRO FPS</div>
+        <button class="menu-btn" onclick="startGame()">NEW GAME</button>
+        <button class="menu-btn" onclick="showSettings()">SETTINGS</button>
+        <button class="menu-btn" onclick="showControls()">CONTROLS</button>
+    </div>
+    
+    <div id="pauseMenu">
+        <div class="menu-title">PAUSED</div>
+        <button class="menu-btn" onclick="resumeGame()">RESUME</button>
+        <button class="menu-btn" onclick="quitToMenu()">QUIT TO MENU</button>
+    </div>
+    
+    <script>
+        // ============================================
+        // GAME CONSTANTS AND CONFIGURATION
+        // ============================================
+        const CONFIG = {
+            FOV: 75,
+            NEAR_PLANE: 0.1,
+            FAR_PLANE: 1000,
+            PLAYER_HEIGHT: 1.6,
+            PLAYER_RADIUS: 0.4,
+            GRAVITY: 25,
+            JUMP_FORCE: 8,
+            MOVE_SPEED: 5,
+            RUN_SPEED: 8,
+            CROUCH_SPEED: 2.5,
+            MOUSE_SENSITIVITY: 0.002,
+            MAX_HEALTH: 100,
+            MAX_ARMOR: 100
+        };
+
+        // ============================================
+        // GLOBAL STATE
+        // ============================================
+        let canvas, gl, ctx;
+        let minimapCanvas, minimapCtx;
+        let gameRunning = false;
+        let gamePaused = false;
+        let lastTime = 0;
+        let deltaTime = 0;
+        
+        // Player state
+        let player = {
+            x: 0, y: CONFIG.PLAYER_HEIGHT, z: 0,
+            vx: 0, vy: 0, vz: 0,
+            yaw: 0, pitch: 0,
+            health: 100,
+            armor: 0,
+            currentWeapon: 0,
+            ammo: { pistol: 50, shotgun: 20, chaingun: 100, rocket: 10, plasma: 50 },
+            score: 0,
+            kills: 0,
+            wave: 1,
+            onGround: false,
+            crouching: false,
+            running: false
+        };
+
+        // Input state
+        let keys = {};
+        let mouseLocked = false;
+        let mouseX = 0, mouseY = 0;
+
+        // Game objects
+        let enemies = [];
+        let particles = [];
+        let projectiles = [];
+        let pickups = [];
+        let walls = [];
+        let decorations = [];
+
+        // Weapons data
+        const weapons = [
+            { name: 'Pistol', damage: 25, fireRate: 0.4, ammoType: 'pistol', maxAmmo: 999, auto: false, spread: 0.02, color: '#888' },
+            { name: 'Shotgun', damage: 15, fireRate: 1.0, ammoType: 'shotgun', pellets: 8, maxAmmo: 50, auto: false, spread: 0.15, color: '#4a3728' },
+            { name: 'Chaingun', damage: 12, fireRate: 0.08, ammoType: 'chaingun', maxAmmo: 200, auto: true, spread: 0.05, color: '#556' },
+            { name: 'Rocket Launcher', damage: 100, fireRate: 1.5, ammoType: 'rocket', maxAmmo: 20, auto: false, spread: 0.01, color: '#343' },
+            { name: 'Plasma Gun', damage: 20, fireRate: 0.15, ammoType: 'plasma', maxAmmo: 100, auto: true, spread: 0.03, color: '#4a4' }
+        ];
+
+        let weaponCooldown = 0;
+        let weaponRecoil = 0;
+        let muzzleFlash = 0;
+
+        // Audio context
+        let audioCtx = null;
+
+        // Settings
+        let settings = {
+            mouseSensitivity: 0.002,
+            masterVolume: 0.5,
+            musicVolume: 0.3,
+            sfxVolume: 0.7
+        };
+
+        // ============================================
+        // TEXTURE GENERATION (Procedural)
+        // ============================================
+        function createTexture(width, height, type) {
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            
+            switch(type) {
+                case 'wall_metal':
+                    createMetalTexture(ctx, width, height);
+                    break;
+                case 'wall_tech':
+                    createTechTexture(ctx, width, height);
+                    break;
+                case 'floor':
+                    createFloorTexture(ctx, width, height);
+                    break;
+                case 'ceiling':
+                    createCeilingTexture(ctx, width, height);
+                    break;
+                case 'enemy_soldier':
+                    createEnemyTexture(ctx, width, height, '#4a5');
+                    break;
+                case 'enemy_demon':
+                    createEnemyTexture(ctx, width, height, '#a44');
+                    break;
+                case 'enemy_brute':
+                    createEnemyTexture(ctx, width, height, '#544');
+                    break;
+                case 'health':
+                    createPickupTexture(ctx, width, height, '#f00', '+');
+                    break;
+                case 'armor':
+                    createPickupTexture(ctx, width, height, '#00f', 'A');
+                    break;
+                case 'ammo':
+                    createPickupTexture(ctx, width, height: '#ff0', '|');
+                    break;
+            }
+            
+            return canvas;
+        }
+
+        function createMetalTexture(ctx, w, h) {
+            ctx.fillStyle = '#3a3a3a';
+            ctx.fillRect(0, 0, w, h);
+            
+            // Rivets
+            ctx.fillStyle = '#2a2a2a';
+            for(let i = 0; i < w; i += 32) {
+                for(let j = 0; j < h; j += 32) {
+                    ctx.beginPath();
+                    ctx.arc(i + 16, j + 16, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            
+            // Scratches
+            ctx.strokeStyle = '#4a4a4a';
+            ctx.lineWidth = 1;
+            for(let i = 0; i < 20; i++) {
+                ctx.beginPath();
+                ctx.moveTo(Math.random() * w, Math.random() * h);
+                ctx.lineTo(Math.random() * w, Math.random() * h);
+                ctx.stroke();
+            }
+            
+            // Panel lines
+            ctx.strokeStyle = '#222';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(0, 0, w, h);
+        }
+
+        function createTechTexture(ctx, w, h) {
+            ctx.fillStyle = '#2a3a4a';
+            ctx.fillRect(0, 0, w, h);
+            
+            // Grid
+            ctx.strokeStyle = '#3a5a6a';
+            ctx.lineWidth = 1;
+            for(let i = 0; i <= w; i += 16) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i, h);
+                ctx.stroke();
+            }
+            for(let i = 0; i <= h; i += 16) {
+                ctx.beginPath();
+                ctx.moveTo(0, i);
+                ctx.lineTo(w, i);
+                ctx.stroke();
+            }
+            
+            // Tech details
+            ctx.fillStyle = '#4a7a8a';
+            for(let i = 0; i < 10; i++) {
+                const x = Math.floor(Math.random() * (w - 20));
+                const y = Math.floor(Math.random() * (h - 20));
+                ctx.fillRect(x, y, 16, 8);
+            }
+        }
+
+        function createFloorTexture(ctx, w, h) {
+            ctx.fillStyle = '#1a1a1a';
+            ctx.fillRect(0, 0, w, h);
+            
+            // Tile pattern
+            ctx.strokeStyle = '#2a2a2a';
+            ctx.lineWidth = 2;
+            for(let i = 0; i <= w; i += 32) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i, h);
+                ctx.stroke();
+            }
+            for(let i = 0; i <= h; i += 32) {
+                ctx.beginPath();
+                ctx.moveTo(0, i);
+                ctx.lineTo(w, i);
+                ctx.stroke();
+            }
+        }
+
+        function createCeilingTexture(ctx, w, h) {
+            ctx.fillStyle = '#0a0a0a';
+            ctx.fillRect(0, 0, w, h);
+            
+            // Ventilation grates
+            ctx.fillStyle = '#1a1a1a';
+            for(let i = 0; i < w; i += 64) {
+                for(let j = 0; j < h; j += 64) {
+                    ctx.fillRect(i + 8, j + 8, 48, 48);
+                    
+                    // Grate lines
+                    ctx.fillStyle = '#0a0a0a';
+                    for(let k = 0; k < 48; k += 8) {
+                        ctx.fillRect(i + 8, j + 8 + k, 48, 2);
+                    }
+                    ctx.fillStyle = '#1a1a1a';
+                }
+            }
+        }
+
+        function createEnemyTexture(ctx, w, h, color) {
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, w, h);
+            
+            // Eyes
+            ctx.fillStyle = '#ff0';
+            ctx.fillRect(w * 0.3, h * 0.3, w * 0.15, h * 0.1);
+            ctx.fillRect(w * 0.55, h * 0.3, w * 0.15, h * 0.1);
+            
+            // Mouth
+            ctx.fillStyle = '#000';
+            ctx.fillRect(w * 0.25, h * 0.6, w * 0.5, h * 0.15);
+            
+            // Teeth
+            ctx.fillStyle = '#fff';
+            for(let i = 0; i < 5; i++) {
+                ctx.fillRect(w * 0.28 + i * w * 0.1, h * 0.62, w * 0.06, h * 0.08);
+            }
+        }
+
+        function createPickupTexture(ctx, w, h, color, symbol) {
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, w, h);
+            
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 40px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(symbol, w / 2, h / 2);
+        }
+
+        // ============================================
+        // AUDIO SYSTEM (Procedural Sound Generation)
+        // ============================================
+        function initAudio() {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+
+        function playSound(type, volume = 1, pitch = 1) {
+            if(!audioCtx) return;
+            
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            const filter = audioCtx.createBiquadFilter();
+            
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            gain.gain.setValueAtTime(volume * settings.sfxVolume, audioCtx.currentTime);
+            
+            switch(type) {
+                case 'pistol':
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(800 * pitch, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(200, audioCtx.currentTime + 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.1);
+                    break;
+                    
+                case 'shotgun':
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(200 * pitch, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.3);
+                    filter.type = 'lowpass';
+                    filter.frequency.value = 1000;
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.3);
+                    break;
+                    
+                case 'chaingun':
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(600 * pitch, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.08);
+                    break;
+                    
+                case 'rocket':
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(150 * pitch, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.5);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.5);
+                    break;
+                    
+                case 'plasma':
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(1200 * pitch, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 0.15);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.15);
+                    break;
+                    
+                case 'explosion':
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(100 * pitch, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(20, audioCtx.currentTime + 0.5);
+                    filter.type = 'lowpass';
+                    filter.frequency.value = 500;
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.5);
+                    break;
+                    
+                case 'hit':
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(300 * pitch, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.1);
+                    break;
+                    
+                case 'pickup':
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(400 * pitch, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.1);
+                    break;
+                    
+                case 'enemy_death':
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(200 * pitch, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.3);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.3);
+                    break;
+            }
+        }
+
+        // ============================================
+        // LEVEL GENERATION
+        // ============================================
+        function generateLevel() {
+            walls = [];
+            pickups = [];
+            decorations = [];
+            
+            // Create maze-like structure
+            const roomSize = 20;
+            const corridorWidth = 4;
+            
+            // Outer walls
+            createBox(-50, -50, -50, 100, 10, 100, 'wall_metal');
+            
+            // Main rooms
+            createRoom(-30, 0, -30, 30, 8, 30);
+            createRoom(10, 0, -30, 30, 8, 30);
+            createRoom(-30, 0, 10, 30, 8, 30);
+            createRoom(10, 0, 10, 30, 8, 30);
+            
+            // Corridors
+            createCorridor(-5, 0, -35, 10, 8, 10);
+            createCorridor(-5, 0, 5, 10, 8, 10);
+            createCorridor(-35, 0, -5, 10, 8, 10);
+            createCorridor(5, 0, -5, 10, 8, 10);
+            
+            // Central hub
+            createRoom(-10, 0, -10, 20, 10, 20);
+            
+            // Add pillars
+            for(let i = -40; i <= 40; i += 20) {
+                for(let j = -40; j <= 40; j += 20) {
+                    if(Math.abs(i) > 15 || Math.abs(j) > 15) {
+                        createBox(i - 1, 0, j - 1, 2, 8, 2, 'wall_tech');
+                    }
+                }
+            }
+            
+            // Spawn pickups
+            spawnPickups();
+            
+            // Set player start
+            player.x = 0;
+            player.y = CONFIG.PLAYER_HEIGHT;
+            player.z = 0;
+        }
+
+        function createBox(x, y, z, w, h, d, texture) {
+            walls.push({
+                x: x, y: y, z: z,
+                width: w, height: h, depth: d,
+                texture: texture,
+                type: 'box'
+            });
+        }
+
+        function createRoom(x, y, z, w, h, d) {
+            // Floor
+            walls.push({ x: x, y: y - 0.5, z: z, width: w, height: 1, depth: d, texture: 'floor', type: 'floor' });
+            // Ceiling
+            walls.push({ x: x, y: y + h, z: z, width: w, height: 1, depth: d, texture: 'ceiling', type: 'ceiling' });
+            // Walls
+            walls.push({ x: x - w/2, y: y, z: z, width: 1, height: h, depth: d, texture: 'wall_metal', type: 'wall' });
+            walls.push({ x: x + w/2, y: y, z: z, width: 1, height: h, depth: d, texture: 'wall_metal', type: 'wall' });
+            walls.push({ x: x, y: y, z: z - d/2, width: w, height: h, depth: 1, texture: 'wall_metal', type: 'wall' });
+            walls.push({ x: x, y: y, z: z + d/2, width: w, height: h, depth: 1, texture: 'wall_metal', type: 'wall' });
+        }
+
+        function createCorridor(x, y, z, w, h, d) {
+            walls.push({ x: x, y: y - 0.5, z: z, width: w, height: 1, depth: d, texture: 'floor', type: 'floor' });
+            walls.push({ x: x, y: y + h, z: z, width: w, height: 1, depth: d, texture: 'ceiling', type: 'ceiling' });
+            walls.push({ x: x - w/2, y: y, z: z, width: 1, height: h, depth: d, texture: 'wall_tech', type: 'wall' });
+            walls.push({ x: x + w/2, y: y, z: z, width: 1, height: h, depth: d, texture: 'wall_tech', type: 'wall' });
+            walls.push({ x: x, y: y, z: z - d/2, width: w, height: h, depth: 1, texture: 'wall_tech', type: 'wall' });
+            walls.push({ x: x, y: y, z: z + d/2, width: w, height: h, depth: 1, texture: 'wall_tech', type: 'wall' });
+        }
+
+        function spawnPickups() {
+            const pickupPositions = [
+                {x: -30, z: -30}, {x: 30, z: -30}, {x: -30, z: 30}, {x: 30, z: 30},
+                {x: 0, z: 0}, {x: -20, z: 0}, {x: 20, z: 0}, {x: 0, z: -20}, {x: 0, z: 20}
+            ];
+            
+            pickupPositions.forEach((pos, i) => {
+                const type = i % 5;
+                pickups.push({
+                    x: pos.x + (Math.random() - 0.5) * 10,
+                    y: 1,
+                    z: pos.z + (Math.random() - 0.5) * 10,
+                    type: ['health', 'armor', 'ammo', 'shotgun', 'rocket'][type],
+                    collected: false
+                });
+            });
+        }
+
+        // ============================================
+        // ENEMY SYSTEM
+        // ============================================
+        const enemyTypes = {
+            soldier: { health: 50, speed: 3, damage: 10, score: 100, color: '#4a5', size: 1 },
+            demon: { health: 30, speed: 6, damage: 15, score: 150, color: '#a44', size: 0.8 },
+            brute: { health: 150, speed: 2, damage: 25, score: 300, color: '#544', size: 1.5 },
+            flyer: { health: 40, speed: 4, damage: 12, score: 200, color: '#44a', size: 0.7, flying: true },
+            boss: { health: 500, speed: 1.5, damage: 40, score: 1000, color: '#a4a', size: 2.5 }
+        };
+
+        function spawnEnemy(type, x, z) {
+            const data = enemyTypes[type];
+            enemies.push({
+                x: x,
+                y: data.flying ? 4 : 1,
+                z: z,
+                type: type,
+                health: data.health,
+                maxHealth: data.health,
+                speed: data.speed,
+                damage: data.damage,
+                score: data.score,
+                color: data.color,
+                size: data.size,
+                flying: data.flying || false,
+                state: 'patrol',
+                patrolTarget: {x: x, z: z},
+                attackCooldown: 0,
+                deathTime: 0,
+                flashTime: 0
+            });
+        }
+
+        function spawnWave() {
+            const count = 3 + player.wave * 2;
+            
+            for(let i = 0; i < count; i++) {
+                const angle = (i / count) * Math.PI * 2;
+                const distance = 20 + Math.random() * 20;
+                const x = player.x + Math.cos(angle) * distance;
+                const z = player.z + Math.sin(angle) * distance;
+                
+                let type = 'soldier';
+                const rand = Math.random();
+                if(player.wave >= 2 && rand < 0.2) type = 'demon';
+                if(player.wave >= 3 && rand < 0.15) type = 'brute';
+                if(player.wave >= 4 && rand < 0.1) type = 'flyer';
+                
+                spawnEnemy(type, x, z);
+            }
+            
+            // Boss every 5 waves
+            if(player.wave % 5 === 0) {
+                spawnEnemy('boss', player.x + 30, player.z);
+                showMessage('BOSS BATTLE!');
+            }
+            
+            showMessage(`WAVE ${player.wave}`);
+        }
+
+        function updateEnemies(dt) {
+            enemies.forEach((enemy, index) => {
+                if(enemy.deathTime > 0) {
+                    enemy.deathTime -= dt;
+                    return;
+                }
+                
+                const dx = player.x - enemy.x;
+                const dz = player.z - enemy.z;
+                const dist = Math.sqrt(dx * dx + dz * dz);
+                
+                // State machine
+                if(dist < 15) {
+                    enemy.state = 'chase';
+                } else if(dist > 30) {
+                    enemy.state = 'patrol';
+                }
+                
+                // Behavior
+                if(enemy.state === 'chase') {
+                    const moveX = (dx / dist) * enemy.speed * dt;
+                    const moveZ = (dz / dist) * enemy.speed * dt;
+                    
+                    if(!checkWallCollision(enemy.x + moveX, enemy.z + moveZ, enemy.size)) {
+                        enemy.x += moveX;
+                        enemy.z += moveZ;
+                    }
+                    
+                    // Attack
+                    if(enemy.attackCooldown <= 0 && dist < 10) {
+                        damagePlayer(enemy.damage);
+                        enemy.attackCooldown = 1.5;
+                    }
+                } else if(enemy.state === 'patrol') {
+                    const pdx = enemy.patrolTarget.x - enemy.x;
+                    const pdz = enemy.patrolTarget.z - enemy.z;
+                    const pdist = Math.sqrt(pdx * pdx + pdz * pdz);
+                    
+                    if(pdist < 1) {
+                        enemy.patrolTarget.x = enemy.x + (Math.random() - 0.5) * 20;
+                        enemy.patrolTarget.z = enemy.z + (Math.random() - 0.5) * 20;
+                    } else {
+                        const moveX = (pdx / pdist) * enemy.speed * 0.5 * dt;
+                        const moveZ = (pdz / pdist) * enemy.speed * 0.5 * dt;
+                        
+                        if(!checkWallCollision(enemy.x + moveX, enemy.z + moveZ, enemy.size)) {
+                            enemy.x += moveX;
+                            enemy.z += moveZ;
+                        }
+                    }
+                }
+                
+                enemy.attackCooldown -= dt;
+                
+                if(enemy.flashTime > 0) enemy.flashTime -= dt;
+            });
+            
+            // Remove dead enemies
+            enemies = enemies.filter(e => {
+                if(e.deathTime <= -1) return false;
+                return true;
+            });
+        }
+
+        function damageEnemy(enemy, damage) {
+            enemy.health -= damage;
+            enemy.flashTime = 0.1;
+            playSound('hit', 0.5, 1 + Math.random() * 0.5);
+            
+            // Knockback
+            const dx = enemy.x - player.x;
+            const dz = enemy.z - player.z;
+            const dist = Math.sqrt(dx * dx + dz * dz);
+            enemy.x += (dx / dist) * 0.5;
+            enemy.z += (dz / dist) * 0.5;
+            
+            if(enemy.health <= 0 && enemy.deathTime <= 0) {
+                enemy.deathTime = 2;
+                player.score += enemy.score;
+                player.kills++;
+                playSound('enemy_death', 0.7, 0.5 + Math.random() * 0.5);
+                createBloodParticles(enemy.x, enemy.y, enemy.z, enemy.color);
+                
+                // Check wave completion
+                const aliveEnemies = enemies.filter(e => e.deathTime <= 0).length;
+                if(aliveEnemies === 0) {
+                    player.wave++;
+                    setTimeout(spawnWave, 2000);
+                }
+            }
+        }
+
+        function createBloodParticles(x, y, z, color) {
+            for(let i = 0; i < 20; i++) {
+                particles.push({
+                    x: x,
+                    y: y + Math.random() * 2,
+                    z: z,
+                    vx: (Math.random() - 0.5) * 10,
+                    vy: Math.random() * 10,
+                    vz: (Math.random() - 0.5) * 10,
+                    life: 1,
+                    color: color,
+                    size: 0.1 + Math.random() * 0.2,
+                    gravity: true
+                });
+            }
+        }
+
+        // ============================================
+        // PARTICLE SYSTEM
+        // ============================================
+        function createExplosion(x, y, z, color) {
+            for(let i = 0; i < 30; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    z: z,
+                    vx: (Math.random() - 0.5) * 15,
+                    vy: (Math.random() - 0.5) * 15,
+                    vz: (Math.random() - 0.5) * 15,
+                    life: 1.5,
+                    color: color,
+                    size: 0.2 + Math.random() * 0.3,
+                    gravity: true
+                });
+            }
+        }
+
+        function createMuzzleFlash() {
+            muzzleFlash = 0.1;
+        }
+
+        function updateParticles(dt) {
+            particles.forEach(p => {
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.z += p.vz * dt;
+                
+                if(p.gravity) {
+                    p.vy -= CONFIG.GRAVITY * dt;
+                }
+                
+                p.life -= dt;
+                p.vx *= 0.95;
+                p.vy *= 0.95;
+                p.vz *= 0.95;
+            });
+            
+            particles = particles.filter(p => p.life > 0);
+        }
+
+        // ============================================
+        // PROJECTILE SYSTEM
+        // ============================================
+        function fireWeapon() {
+            const weapon = weapons[player.currentWeapon];
+            
+            if(weaponCooldown > 0) return;
+            if(player.ammo[weapon.ammoType] <= 0 && weapon.ammoType !== 'pistol') return;
+            
+            if(weapon.ammoType !== 'pistol') {
+                player.ammo[weapon.ammoType]--;
+            }
+            
+            weaponCooldown = weapon.fireRate;
+            weaponRecoil = 0.1;
+            createMuzzleFlash();
+            playSound(weapon.ammoType, 0.5, 1);
+            
+            // Screen shake
+            screenShake = 0.2;
+            
+            if(weapon.name === 'Rocket Launcher') {
+                // Fire rocket projectile
+                const dir = getForwardDirection();
+                projectiles.push({
+                    x: player.x,
+                    y: player.y,
+                    z: player.z,
+                    vx: dir.x * 15,
+                    vy: dir.y * 15,
+                    vz: dir.z * 15,
+                    type: 'rocket',
+                    damage: weapon.damage,
+                    life: 3
+                });
+            } else if(weapon.name === 'Plasma Gun') {
+                const dir = getForwardDirection();
+                projectiles.push({
+                    x: player.x,
+                    y: player.y,
+                    z: player.z,
+                    vx: dir.x * 25,
+                    vy: dir.y * 25,
+                    vz: dir.z * 25,
+                    type: 'plasma',
+                    damage: weapon.damage,
+                    life: 2
+                });
+            } else {
+                // Hitscan weapons
+                const dir = getForwardDirection();
+                const spread = weapon.spread;
+                
+                const pelletCount = weapon.pellets || 1;
+                for(let i = 0; i < pelletCount; i++) {
+                    const spreadX = (Math.random() - 0.5) * spread;
+                    const spreadY = (Math.random() - 0.5) * spread;
+                    
+                    const hitDir = {
+                        x: dir.x + spreadX,
+                        y: dir.y + spreadY,
+                        z: dir.z
+                    };
+                    
+                    // Check enemy hits
+                    enemies.forEach(enemy => {
+                        if(enemy.deathTime > 0) return;
+                        
+                        const toEnemy = {
+                            x: enemy.x - player.x,
+                            y: enemy.y - player.y,
+                            z: enemy.z - player.z
+                        };
+                        
+                        const dot = hitDir.x * toEnemy.x + hitDir.y * toEnemy.y + hitDir.z * toEnemy.z;
+                        if(dot > 0) {
+                            const dist = Math.sqrt(toEnemy.x ** 2 + toEnemy.y ** 2 + toEnemy.z ** 2);
+                            if(dist < 50) {
+                                damageEnemy(enemy, weapon.damage);
+                            }
+                        }
+                    });
+                }
+            }
+        }
+
+        function updateProjectiles(dt) {
+            projectiles.forEach((proj, index) => {
+                proj.x += proj.vx * dt;
+                proj.y += proj.vy * dt;
+                proj.z += proj.vz * dt;
+                proj.life -= dt;
+                
+                // Check enemy collisions
+                if(proj.type === 'rocket' || proj.type === 'plasma') {
+                    enemies.forEach(enemy => {
+                        if(enemy.deathTime > 0) return;
+                        
+                        const dx = enemy.x - proj.x;
+                        const dy = enemy.y - proj.y;
+                        const dz = enemy.z - proj.z;
+                        const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+                        
+                        if(dist < enemy.size + 0.5) {
+                            if(proj.type === 'rocket') {
+                                createExplosion(proj.x, proj.y, proj.z, '#fa0');
+                                playSound('explosion', 1, 0.5);
+                                screenShake = 0.5;
+                            }
+                            
+                            // Area damage for rockets
+                            if(proj.type === 'rocket') {
+                                enemies.forEach(e => {
+                                    const edx = e.x - proj.x;
+                                    const edy = e.y - proj.y;
+                                    const edz = e.z - proj.z;
+                                    const edist = Math.sqrt(edx*edx + edy*edy + edz*edz);
+                                    if(edist < 5) {
+                                        damageEnemy(e, proj.damage * (1 - edist/5));
+                                    }
+                                });
+                            } else {
+                                damageEnemy(enemy, proj.damage);
+                            }
+                            
+                            proj.life = 0;
+                        }
+                    });
+                }
+                
+                // Wall collision
+                if(checkWallCollision(proj.x, proj.z, 0.5)) {
+                    if(proj.type === 'rocket') {
+                        createExplosion(proj.x, proj.y, proj.z, '#fa0');
+                        playSound('explosion', 1, 0.5);
+                        screenShake = 0.5;
+                    }
+                    proj.life = 0;
+                }
+            });
+            
+            projectiles = projectiles.filter(p => p.life > 0);
+        }
+
+        // ============================================
+        // COLLISION DETECTION
+        // ============================================
+        function checkWallCollision(x, z, radius) {
+            for(const wall of walls) {
+                const halfW = wall.width / 2;
+                const halfD = wall.depth / 2;
+                
+                const closestX = Math.max(wall.x - halfW, Math.min(x, wall.x + halfW));
+                const closestZ = Math.max(wall.z - halfD, Math.min(z, wall.z + halfD));
+                
+                const dx = x - closestX;
+                const dz = z - closestZ;
+                const dist = Math.sqrt(dx * dx + dz * dz);
+                
+                if(dist < radius) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function updatePlayerPhysics(dt) {
+            // Movement input
+            let moveX = 0, moveZ = 0;
+            
+            const forward = Math.sin(player.yaw);
+            const right = Math.cos(player.yaw);
+            
+            let speed = CONFIG.MOVE_SPEED;
+            if(player.crouching) speed = CONFIG.CROUCH_SPEED;
+            if(player.running) speed = CONFIG.RUN_SPEED;
+            
+            if(keys['KeyW']) {
+                moveX -= forward * speed;
+                moveZ -= right * speed;
+            }
+            if(keys['KeyS']) {
+                moveX += forward * speed;
+                moveZ += right * speed;
+            }
+            if(keys['KeyA']) {
+                moveX -= right * speed;
+                moveZ += forward * speed;
+            }
+            if(keys['KeyD']) {
+                moveX += right * speed;
+                moveZ -= forward * speed;
+            }
+            
+            // Apply movement with collision
+            const newX = player.x + moveX * dt;
+            const newZ = player.z + moveZ * dt;
+            
+            if(!checkWallCollision(newX, player.z, CONFIG.PLAYER_RADIUS)) {
+                player.x = newX;
+            }
+            if(!checkWallCollision(player.x, newZ, CONFIG.PLAYER_RADIUS)) {
+                player.z = newZ;
+            }
+            
+            // Gravity and jumping
+            if(player.onGround) {
+                if(keys['Space']) {
+                    player.vy = CONFIG.JUMP_FORCE;
+                    player.onGround = false;
+                }
+            } else {
+                player.vy -= CONFIG.GRAVITY * dt;
+            }
+            
+            player.y += player.vy * dt;
+            
+            // Ground collision
+            if(player.y < CONFIG.PLAYER_HEIGHT) {
+                player.y = CONFIG.PLAYER_HEIGHT;
+                player.vy = 0;
+                player.onGround = true;
+            }
+            
+            // Ceiling collision
+            if(player.y > 7) {
+                player.y = 7;
+                player.vy = 0;
+            }
+        }
+
+        // ============================================
+        // PICKUP SYSTEM
+        // ============================================
+        function updatePickups(dt) {
+            pickups.forEach(pickup => {
+                if(pickup.collected) return;
+                
+                const dx = player.x - pickup.x;
+                const dz = player.z - pickup.z;
+                const dist = Math.sqrt(dx * dx + dz * dz);
+                
+                if(dist < 1.5) {
+                    collectPickup(pickup);
+                }
+                
+                pickup.y = 1 + Math.sin(Date.now() * 0.003) * 0.2;
+            });
+        }
+
+        function collectPickup(pickup) {
+            pickup.collected = true;
+            playSound('pickup', 0.5, 1.5);
+            
+            switch(pickup.type) {
+                case 'health':
+                    player.health = Math.min(player.health + 25, CONFIG.MAX_HEALTH);
+                    showMessage('+25 HEALTH');
+                    break;
+                case 'armor':
+                    player.armor = Math.min(player.armor + 50, CONFIG.MAX_ARMOR);
+                    showMessage('+50 ARMOR');
+                    break;
+                case 'ammo':
+                    Object.keys(player.ammo).forEach(key => {
+                        player.ammo[key] += 20;
+                    });
+                    showMessage('+20 AMMO');
+                    break;
+                case 'shotgun':
+                    player.currentWeapon = 1;
+                    player.ammo.shotgun += 20;
+                    showMessage('SHOTGUN!');
+                    break;
+                case 'rocket':
+                    player.currentWeapon = 3;
+                    player.ammo.rocket += 5;
+                    showMessage('ROCKET LAUNCHER!');
+                    break;
+            }
+        }
+
+        // ============================================
+        // PLAYER DAMAGE SYSTEM
+        // ============================================
+        let screenShake = 0;
+        
+        function damagePlayer(amount) {
+            let damage = amount;
+            
+            // Armor absorption
+            if(player.armor > 0) {
+                const armorAbsorb = Math.min(player.armor, damage * 0.5);
+                player.armor -= armorAbsorb;
+                damage -= armorAbsorb;
+            }
+            
+            player.health -= damage;
+            screenShake = 0.3;
+            
+            // Damage flash
+            const overlay = document.getElementById('damageOverlay');
+            overlay.style.opacity = 0.7;
+            setTimeout(() => { overlay.style.opacity = 0; }, 300);
+            
+            playSound('hit', 0.7, 0.5);
+            
+            if(player.health <= 0) {
+                gameOver();
+            }
+        }
+
+        // ============================================
+        // RENDERING SYSTEM (WebGL)
+        // ============================================
+        function initWebGL() {
+            canvas = document.getElementById('gameCanvas');
+            gl = canvas.getContext('webgl');
+            
+            if(!gl) {
+                alert('WebGL not supported!');
+                return;
+            }
+            
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+            
+            // Shader programs
+            const vsSource = `
+                attribute vec4 aPosition;
+                attribute vec2 aTexCoord;
+                uniform mat4 uProjection;
+                uniform mat4 uView;
+                uniform mat4 uModel;
+                varying vec2 vTexCoord;
+                varying float vDepth;
+                
+                void main() {
+                    gl_Position = uProjection * uView * uModel * aPosition;
+                    vTexCoord = aTexCoord;
+                    vDepth = gl_Position.z;
+                }
+            `;
+            
+            const fsSource = `
+                precision mediump float;
+                uniform sampler2D uTexture;
+                uniform vec4 uColor;
+                uniform float uFogNear;
+                uniform float uFogFar;
+                varying vec2 vTexCoord;
+                varying float vDepth;
+                
+                void main() {
+                    vec4 texColor = texture2D(uTexture, vTexCoord);
+                    float fogFactor = clamp((uFogFar - abs(vDepth)) / (uFogFar - uFogNear), 0.0, 1.0);
+                    vec3 fogColor = vec3(0.1, 0.1, 0.15);
+                    gl_FragColor = mix(vec4(fogColor, 1.0), texColor * uColor, fogFactor);
+                }
+            `;
+            
+            // Compile shaders
+            const vertexShader = compileShader(gl.VERTEX_SHADER, vsSource);
+            const fragmentShader = compileShader(gl.FRAGMENT_SHADER, fsSource);
+            
+            // Create program
+            gl.program = gl.createProgram();
+            gl.attachShader(gl.program, vertexShader);
+            gl.attachShader(gl.program, fragmentShader);
+            gl.linkProgram(gl.program);
+            gl.useProgram(gl.program);
+            
+            // Get locations
+            gl.program.aPosition = gl.getAttribLocation(gl.program, 'aPosition');
+            gl.program.aTexCoord = gl.getAttribLocation(gl.program, 'aTexCoord');
+            gl.program.uProjection = gl.getUniformLocation(gl.program, 'uProjection');
+            gl.program.uView = gl.getUniformLocation(gl.program, 'uView');
+            gl.program.uModel = gl.getUniformLocation(gl.program, 'uModel');
+            gl.program.uTexture = gl.getUniformLocation(gl.program, 'uTexture');
+            gl.program.uColor = gl.getUniformLocation(gl.program, 'uColor');
+            gl.program.uFogNear = gl.getUniformLocation(gl.program, 'uFogNear');
+            gl.program.uFogFar = gl.getUniformLocation(gl.program, 'uFogFar');
+            
+            // Enable depth test
+            gl.enable(gl.DEPTH_TEST);
+            gl.enable(gl.CULL_FACE);
+        }
+
+        function compileShader(type, source) {
+            const shader = gl.createShader(type);
+            gl.shaderSource(shader, source);
+            gl.compileShader(shader);
+            
+            if(!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+                console.error('Shader error:', gl.getShaderInfoLog(shader));
+                gl.deleteShader(shader);
+                return null;
+            }
+            
+            return shader;
+        }
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            gl.viewport(0, 0, canvas.width, canvas.height);
+        }
+
+        function createBuffer(data, type) {
+            const buffer = gl.createBuffer();
+            gl.bindBuffer(type, buffer);
+            gl.bufferData(type, data, gl.STATIC_DRAW);
+            return buffer;
+        }
+
+        function render() {
+            gl.clearColor(0.1, 0.1, 0.15, 1.0);
+            gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+            
+            // Projection matrix
+            const aspect = canvas.width / canvas.height;
+            const fov = CONFIG.FOV * Math.PI / 180;
+            const f = 1.0 / Math.tan(fov / 2);
+            const nf = CONFIG.NEAR_PLANE;
+            const ff = CONFIG.FAR_PLANE;
+            
+            const projection = new Float32Array([
+                f / aspect, 0, 0, 0,
+                0, f, 0, 0,
+                0, 0, (ff + nf) / (nf - ff), -1,
+                0, 0, (2 * ff * nf) / (nf - ff), 0
+            ]);
+            
+            // View matrix (camera)
+            const cx = Math.cos(player.yaw);
+            const sx = Math.sin(player.yaw);
+            const cp = Math.cos(player.pitch);
+            const sp = Math.sin(player.pitch);
+            
+            const view = new Float32Array([
+                cx * cp, sp, sx * cp, 0,
+                -sx, 0, cx, 0,
+                -cx * sp, cp, -sx * sp, 0,
+                0, 0, 0, 1
+            ]);
+            
+            // Apply view translation
+            view[12] = -player.x * view[0] - player.y * view[4] - player.z * view[8];
+            view[13] = -player.x * view[1] - player.y * view[5] - player.z * view[9];
+            view[14] = -player.x * view[2] - player.y * view[6] - player.z * view[10];
+            
+            // Apply recoil and shake
+            const recoilY = weaponRecoil * 0.1;
+            const shakeX = screenShake * (Math.random() - 0.5) * 0.02;
+            const shakeY = screenShake * (Math.random() - 0.5) * 0.02;
+            
+            // Render walls
+            walls.forEach(wall => {
+                renderBox(wall, projection, view);
+            });
+            
+            // Render enemies
+            enemies.forEach(enemy => {
+                if(enemy.deathTime <= 0) {
+                    renderEnemy(enemy, projection, view);
+                }
+            });
+            
+            // Render pickups
+            pickups.forEach(pickup => {
+                if(!pickup.collected) {
+                    renderPickup(pickup, projection, view);
+                }
+            });
+            
+            // Render particles
+            renderParticles(projection, view);
+            
+            // Render projectiles
+            renderProjectiles(projection, view);
+            
+            // Update HUD
+            updateHUD();
+            
+            // Update minimap
+            updateMinimap();
+            
+            // Decay effects
+            if(weaponCooldown > 0) weaponCooldown -= deltaTime;
+            if(weaponRecoil > 0) weaponRecoil -= deltaTime * 2;
+            if(muzzleFlash > 0) muzzleFlash -= deltaTime;
+            if(screenShake > 0) screenShake -= deltaTime * 2;
+        }
+
+        function renderBox(box, projection, view) {
+            const hw = box.width / 2;
+            const hh = box.height / 2;
+            const hd = box.depth / 2;
+            
+            const vertices = new Float32Array([
+                // Front
+                -hw, -hh, hd, 0, 0,
+                hw, -hh, hd, 1, 0,
+                hw, hh, hd, 1, 1,
+                -hw, hh, hd, 0, 1,
+                // Back
+                hw, -hh, -hd, 0, 0,
+                -hw, -hh, -hd, 1, 0,
+                -hw, hh, -hd, 1, 1,
+                hw, hh, -hd, 0, 1,
+                // Top
+                -hw, hh, -hd, 0, 0,
+                hw, hh, -hd, 1, 0,
+                hw, hh, hd, 1, 1,
+                -hw, hh, hd, 0, 1,
+                // Bottom
+                -hw, -hh, hd, 0, 0,
+                hw, -hh, hd, 1, 0,
+                hw, -hh, -hd, 1, 1,
+                -hw, -hh, -hd, 0, 1,
+                // Right
+                hw, -hh, hd, 0, 0,
+                hw, -hh, -hd, 1, 0,
+                hw, hh, -hd, 1, 1,
+                hw, hh, hd, 0, 1,
+                // Left
+                -hw, -hh, -hd, 0, 0,
+                -hw, -hh, hd, 1, 0,
+                -hw, hh, hd, 1, 1,
+                -hw, hh, -hd, 0, 1
+            ]);
+            
+            const indices = new Uint16Array([
+                0, 1, 2, 0, 2, 3,
+                4, 5, 6, 4, 6, 7,
+                8, 9, 10, 8, 10, 11,
+                12, 13, 14, 12, 14, 15,
+                16, 17, 18, 16, 18, 19,
+                20, 21, 22, 20, 22, 23
+            ]);
+            
+            const vertexBuffer = createBuffer(vertices, gl.ARRAY_BUFFER);
+            const indexBuffer = createBuffer(indices, gl.ELEMENT_ARRAY_BUFFER);
+            
+            gl.enableVertexAttribArray(gl.program.aPosition);
+            gl.vertexAttribPointer(gl.program.aPosition, 3, gl.FLOAT, false, 20, 0);
+            gl.enableVertexAttribArray(gl.program.aTexCoord);
+            gl.vertexAttribPointer(gl.program.aTexCoord, 2, gl.FLOAT, false, 20, 12);
+            
+            // Model matrix
+            const model = new Float32Array([
+                1, 0, 0, 0,
+                0, 1, 0, 0,
+                0, 0, 1, 0,
+                box.x, box.y, box.z, 1
+            ]);
+            
+            gl.uniformMatrix4fv(gl.program.uProjection, false, projection);
+            gl.uniformMatrix4fv(gl.program.uView, false, view);
+            gl.uniformMatrix4fv(gl.program.uModel, false, model);
+            gl.uniform4f(gl.program.uColor, 1, 1, 1, 1);
+            gl.uniform1f(gl.program.uFogNear, 10);
+            gl.uniform1f(gl.program.uFogFar, 100);
+            
+            // Create procedural texture
+            const texture = createTexture(64, 64, box.texture);
+            const tex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, texture);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+            
+            gl.drawElements(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0);
+        }
+
+        function renderEnemy(enemy, projection, view) {
+            const size = enemy.size;
+            const alpha = enemy.deathTime > 0 ? enemy.deathTime / 2 : 1;
+            
+            const vertices = new Float32Array([
+                -size, 0, size, 0, 0,
+                size, 0, size, 1, 0,
+                size, size * 2, size, 1, 1,
+                -size, size * 2, size, 0, 1,
+                -size, 0, -size, 0, 0,
+                size, 0, -size, 1, 0,
+                size, size * 2, -size, 1, 1,
+                -size, size * 2, -size, 0, 1
+            ]);
+            
+            const indices = new Uint16Array([
+                0, 1, 2, 0, 2, 3,
+                4, 6, 5, 4, 7, 6
+            ]);
+            
+            const vertexBuffer = createBuffer(vertices, gl.ARRAY_BUFFER);
+            const indexBuffer = createBuffer(indices, gl.ELEMENT_ARRAY_BUFFER);
+            
+            gl.enableVertexAttribArray(gl.program.aPosition);
+            gl.vertexAttribPointer(gl.program.aPosition, 3, gl.FLOAT, false, 20, 0);
+            gl.enableVertexAttribArray(gl.program.aTexCoord);
+            gl.vertexAttribPointer(gl.program.aTexCoord, 2, gl.FLOAT, false, 20, 12);
+            
+            const model = new Float32Array([
+                1, 0, 0, 0,
+                0, 1, 0, 0,
+                0, 0, 1, 0,
+                enemy.x, enemy.y, enemy.z, 1
+            ]);
+            
+            gl.uniformMatrix4fv(gl.program.uProjection, false, projection);
+            gl.uniformMatrix4fv(gl.program.uView, false, view);
+            gl.uniformMatrix4fv(gl.program.uModel, false, model);
+            
+            // Flash when hit
+            const r = enemy.flashTime > 0 ? 2 : 1;
+            const g = enemy.flashTime > 0 ? 0 : 1;
+            const b = enemy.flashTime > 0 ? 0 : 1;
+            
+            gl.uniform4f(gl.program.uColor, r, g, b, alpha);
+            gl.uniform1f(gl.program.uFogNear, 10);
+            gl.uniform1f(gl.program.uFogFar, 80);
+            
+            const texture = createTexture(64, 64, 'enemy_soldier');
+            const tex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, texture);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+            
+            gl.drawElements(gl.TRIANGLES, 12, gl.UNSIGNED_SHORT, 0);
+        }
+
+        function renderPickup(pickup, projection, view) {
+            const size = 0.3;
+            
+            const vertices = new Float32Array([
+                -size, -size, 0, 0, 0,
+                size, -size, 0, 1, 0,
+                size, size, 0, 1, 1,
+                -size, size, 0, 0, 1
+            ]);
+            
+            const indices = new Uint16Array([0, 1, 2, 0, 2, 3]);
+            
+            const vertexBuffer = createBuffer(vertices, gl.ARRAY_BUFFER);
+            const indexBuffer = createBuffer(indices, gl.ELEMENT_ARRAY_BUFFER);
+            
+            gl.enableVertexAttribArray(gl.program.aPosition);
+            gl.vertexAttribPointer(gl.program.aPosition, 3, gl.FLOAT, false, 20, 0);
+            gl.enableVertexAttribArray(gl.program.aTexCoord);
+            gl.vertexAttribPointer(gl.program.aTexCoord, 2, gl.FLOAT, false, 20, 12);
+            
+            const model = new Float32Array([
+                1, 0, 0, 0,
+                0, 1, 0, 0,
+                0, 0, 1, 0,
+                pickup.x, pickup.y, pickup.z, 1
+            ]);
+            
+            gl.uniformMatrix4fv(gl.program.uProjection, false, projection);
+            gl.uniformMatrix4fv(gl.program.uView, false, view);
+            gl.uniformMatrix4fv(gl.program.uModel, false, model);
+            gl.uniform4f(gl.program.uColor, 1, 1, 1, 1);
+            gl.uniform1f(gl.program.uFogNear, 5);
+            gl.uniform1f(gl.program.uFogFar, 50);
+            
+            const texture = createTexture(64, 64, pickup.type);
+            const tex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, texture);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+            
+            gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+        }
+
+        function renderParticles(projection, view) {
+            particles.forEach(p => {
+                const vertices = new Float32Array([
+                    -p.size, -p.size, 0,
+                    p.size, -p.size, 0,
+                    p.size, p.size, 0,
+                    -p.size, p.size, 0
+                ]);
+                
+                const indices = new Uint16Array([0, 1, 2, 0, 2, 3]);
+                
+                const vertexBuffer = createBuffer(vertices, gl.ARRAY_BUFFER);
+                const indexBuffer = createBuffer(indices, gl.ELEMENT_ARRAY_BUFFER);
+                
+                gl.enableVertexAttribArray(gl.program.aPosition);
+                gl.vertexAttribPointer(gl.program.aPosition, 3, gl.FLOAT, false, 12, 0);
+                gl.disableVertexAttribArray(gl.program.aTexCoord);
+                
+                const model = new Float32Array([
+                    1, 0, 0, 0,
+                    0, 1, 0, 0,
+                    0, 0, 1, 0,
+                    p.x, p.y, p.z, 1
+                ]);
+                
+                gl.uniformMatrix4fv(gl.program.uProjection, false, projection);
+                gl.uniformMatrix4fv(gl.program.uView, false, view);
+                gl.uniformMatrix4fv(gl.program.uModel, false, model);
+                
+                // Parse color
+                const hex = p.color.replace('#', '');
+                const r = parseInt(hex.substr(0, 2), 16) / 255;
+                const g = parseInt(hex.substr(2, 2), 16) / 255;
+                const b = parseInt(hex.substr(4, 2), 16) / 255;
+                
+                gl.uniform4f(gl.program.uColor, r, g, b, p.life);
+                gl.uniform1f(gl.program.uFogNear, 5);
+                gl.uniform1f(gl.program.uFogFar, 50);
+                
+                gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+            });
+        }
+
+        function renderProjectiles(projection, view) {
+            projectiles.forEach(p => {
+                const size = p.type === 'rocket' ? 0.3 : 0.15;
+                
+                const vertices = new Float32Array([
+                    -size, -size, -size,
+                    size, -size, -size,
+                    size, size, -size,
+                    -size, size, -size,
+                    -size, -size, size,
+                    size, -size, size,
+                    size, size, size,
+                    -size, size, size
+                ]);
+                
+                const indices = new Uint16Array([
+                    0, 1, 2, 0, 2, 3,
+                    4, 6, 5, 4, 7, 6,
+                    0, 3, 7, 0, 7, 4,
+                    1, 5, 6, 1, 6, 2,
+                    0, 4, 5, 0, 5, 1,
+                    3, 2, 6, 3, 6, 7
+                ]);
+                
+                const vertexBuffer = createBuffer(vertices, gl.ARRAY_BUFFER);
+                const indexBuffer = createBuffer(indices, gl.ELEMENT_ARRAY_BUFFER);
+                
+                gl.enableVertexAttribArray(gl.program.aPosition);
+                gl.vertexAttribPointer(gl.program.aPosition, 3, gl.FLOAT, false, 12, 0);
+                gl.disableVertexAttribArray(gl.program.aTexCoord);
+                
+                const model = new Float32Array([
+                    1, 0, 0, 0,
+                    0, 1, 0, 0,
+                    0, 0, 1, 0,
+                    p.x, p.y, p.z, 1
+                ]);
+                
+                gl.uniformMatrix4fv(gl.program.uProjection, false, projection);
+                gl.uniformMatrix4fv(gl.program.uView, false, view);
+                gl.uniformMatrix4fv(gl.program.uModel, false, model);
+                
+                if(p.type === 'rocket') {
+                    gl.uniform4f(gl.program.uColor, 1, 0.5, 0, 1);
+                } else {
+                    gl.uniform4f(gl.program.uColor, 0, 1, 0.5, 1);
+                }
+                
+                gl.uniform1f(gl.program.uFogNear, 5);
+                gl.uniform1f(gl.program.uFogFar, 50);
+                
+                gl.drawElements(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0);
+            });
+        }
+
+        // ============================================
+        // UI UPDATES
+        // ============================================
+        function updateHUD() {
+            document.getElementById('healthValue').textContent = Math.ceil(player.health);
+            document.getElementById('armorValue').textContent = Math.ceil(player.armor);
+            const weapon = weapons[player.currentWeapon];
+            document.getElementById('ammoValue').textContent = player.ammo[weapon.ammoType];
+            document.getElementById('scoreValue').textContent = player.score;
+            document.getElementById('killsValue').textContent = player.kills;
+            document.getElementById('waveValue').textContent = player.wave;
+        }
+
+        function updateMinimap() {
+            minimapCanvas = document.getElementById('minimap');
+            minimapCtx = minimapCanvas.getContext('2d');
+            
+            minimapCtx.fillStyle = '#000';
+            minimapCtx.fillRect(0, 0, 150, 150);
+            
+            const scale = 1.5;
+            const offsetX = 75;
+            const offsetY = 75;
+            
+            // Draw walls
+            minimapCtx.fillStyle = '#444';
+            walls.forEach(wall => {
+                const x = (wall.x - player.x) * scale + offsetX;
+                const z = (wall.z - player.z) * scale + offsetY;
+                const w = wall.width * scale;
+                const d = wall.depth * scale;
+                minimapCtx.fillRect(x - w/2, z - d/2, w, d);
+            });
+            
+            // Draw enemies
+            minimapCtx.fillStyle = '#f00';
+            enemies.forEach(enemy => {
+                if(enemy.deathTime <= 0) {
+                    const x = (enemy.x - player.x) * scale + offsetX;
+                    const z = (enemy.z - player.z) * scale + offsetY;
+                    minimapCtx.beginPath();
+                    minimapCtx.arc(x, z, 3, 0, Math.PI * 2);
+                    minimapCtx.fill();
+                }
+            });
+            
+            // Draw pickups
+            minimapCtx.fillStyle = '#0f0';
+            pickups.forEach(pickup => {
+                if(!pickup.collected) {
+                    const x = (pickup.x - player.x) * scale + offsetX;
+                    const z = (pickup.z - player.z) * scale + offsetY;
+                    minimapCtx.fillRect(x - 2, z - 2, 4, 4);
+                }
+            });
+            
+            // Draw player
+            minimapCtx.fillStyle = '#0f0';
+            minimapCtx.beginPath();
+            minimapCtx.arc(offsetX, offsetY, 4, 0, Math.PI * 2);
+            minimapCtx.fill();
+            
+            // Draw direction
+            minimapCtx.strokeStyle = '#0f0';
+            minimapCtx.lineWidth = 2;
+            minimapCtx.beginPath();
+            minimapCtx.moveTo(offsetX, offsetY);
+            minimapCtx.lineTo(
+                offsetX + Math.sin(player.yaw) * 10,
+                offsetY + Math.cos(player.yaw) * 10
+            );
+            minimapCtx.stroke();
+        }
+
+        function showMessage(text) {
+            const messagesDiv = document.getElementById('messages');
+            const msg = document.createElement('div');
+            msg.className = 'message';
+            msg.textContent = text;
+            messagesDiv.appendChild(msg);
+            
+            setTimeout(() => {
+                msg.remove();
+            }, 3000);
+        }
+
+        // ============================================
+        // INPUT HANDLING
+        // ============================================
+        function setupInput() {
+            document.addEventListener('keydown', (e) => {
+                keys[e.code] = true;
+                
+                if(e.code === 'Escape') {
+                    togglePause();
+                }
+                
+                if(e.code === 'Digit1') player.currentWeapon = 0;
+                if(e.code === 'Digit2') player.currentWeapon = 1;
+                if(e.code === 'Digit3') player.currentWeapon = 2;
+                if(e.code === 'Digit4') player.currentWeapon = 3;
+                if(e.code === 'Digit5') player.currentWeapon = 4;
+                
+                if(e.code === 'ControlLeft' || e.code === 'ControlRight') {
+                    player.crouching = true;
+                }
+                if(e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+                    player.running = true;
+                }
+            });
+            
+            document.addEventListener('keyup', (e) => {
+                keys[e.code] = false;
+                
+                if(e.code === 'ControlLeft' || e.code === 'ControlRight') {
+                    player.crouching = false;
+                }
+                if(e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+                    player.running = false;
+                }
+            });
+            
+            document.addEventListener('mousemove', (e) => {
+                if(mouseLocked && gameRunning && !gamePaused) {
+                    player.yaw += e.movementX * CONFIG.MOUSE_SENSITIVITY;
+                    player.pitch -= e.movementY * CONFIG.MOUSE_SENSITIVITY;
+                    player.pitch = Math.max(-Math.PI/2 + 0.1, Math.min(Math.PI/2 - 0.1, player.pitch));
+                }
+            });
+            
+            document.addEventListener('mousedown', (e) => {
+                if(gameRunning && !gamePaused && e.button === 0) {
+                    fireWeapon();
+                }
+            });
+            
+            canvas.addEventListener('click', () => {
+                if(gameRunning && !gamePaused) {
+                    canvas.requestPointerLock();
+                }
+            });
+            
+            document.addEventListener('pointerlockchange', () => {
+                mouseLocked = document.pointerLockElement === canvas;
+            });
+        }
+
+        // ============================================
+        // GAME STATES
+        // ============================================
+        function startGame() {
+            initAudio();
+            generateLevel();
+            
+            // Reset player
+            player.health = 100;
+            player.armor = 0;
+            player.score = 0;
+            player.kills = 0;
+            player.wave = 1;
+            player.ammo = { pistol: 50, shotgun: 20, chaingun: 100, rocket: 10, plasma: 50 };
+            player.currentWeapon = 0;
+            player.x = 0;
+            player.z = 0;
+            
+            // Clear enemies
+            enemies = [];
+            particles = [];
+            projectiles = [];
+            
+            // Spawn first wave
+            spawnWave();
+            
+            document.getElementById('menu').classList.add('hidden');
+            document.getElementById('pauseMenu').classList.remove('active');
+            
+            gameRunning = true;
+            gamePaused = false;
+            lastTime = performance.now();
+            
+            canvas.requestPointerLock();
+            gameLoop();
+        }
+
+        function togglePause() {
+            if(!gameRunning) return;
+            
+            gamePaused = !gamePaused;
+            
+            if(gamePaused) {
+                document.exitPointerLock();
+                document.getElementById('pauseMenu').classList.add('active');
+            } else {
+                document.getElementById('pauseMenu').classList.remove('active');
+                canvas.requestPointerLock();
+                lastTime = performance.now();
+                gameLoop();
+            }
+        }
+
+        function resumeGame() {
+            gamePaused = false;
+            document.getElementById('pauseMenu').classList.remove('active');
+            canvas.requestPointerLock();
+            lastTime = performance.now();
+            gameLoop();
+        }
+
+        function quitToMenu() {
+            gameRunning = false;
+            gamePaused = false;
+            document.exitPointerLock();
+            document.getElementById('pauseMenu').classList.remove('active');
+            document.getElementById('menu').classList.remove('hidden');
+        }
+
+        function gameOver() {
+            gameRunning = false;
+            document.exitPointerLock();
+            
+            // Save high score
+            const highScore = localStorage.getItem('retroFPS_highscore') || 0;
+            if(player.score > highScore) {
+                localStorage.setItem('retroFPS_highscore', player.score);
+                showMessage('NEW HIGH SCORE!');
+            }
+            
+            alert(`GAME OVER\n\nScore: ${player.score}\nKills: ${player.kills}\nWaves: ${player.wave}`);
+            
+            document.getElementById('menu').classList.remove('hidden');
+        }
+
+        function showSettings() {
+            // Simple settings panel
+            const panel = document.createElement('div');
+            panel.className = 'settings-panel';
+            panel.innerHTML = `
+                <h2 style="color: #ff6600; margin-bottom: 20px;">SETTINGS</h2>
+                <div class="setting-row">
+                    <label>Mouse Sensitivity</label>
+                    <input type="range" min="0.001" max="0.005" step="0.0001" value="${CONFIG.MOUSE_SENSITIVITY}" onchange="CONFIG.MOUSE_SENSITIVITY = parseFloat(this.value)">
+                </div>
+                <button class="menu-btn" onclick="this.parentElement.remove()" style="margin-top: 20px;">CLOSE</button>
+            `;
+            document.getElementById('menu').appendChild(panel);
+        }
+
+        function showControls() {
+            alert('CONTROLS:\n\nWASD - Move\nMouse - Look\nLeft Click - Fire\nSpace - Jump\nShift - Run\nCtrl - Crouch\n1-5 - Select Weapon\nESC - Pause');
+        }
+
+        // ============================================
+        // GAME LOOP
+        // ============================================
+        function gameLoop() {
+            if(!gameRunning || gamePaused) return;
+            
+            const currentTime = performance.now();
+            deltaTime = Math.min((currentTime - lastTime) / 1000, 0.1);
+            lastTime = currentTime;
+            
+            // Update
+            updatePlayerPhysics(deltaTime);
+            updateEnemies(deltaTime);
+            updateParticles(deltaTime);
+            updateProjectiles(deltaTime);
+            updatePickups(deltaTime);
+            
+            // Auto-fire for automatic weapons
+            const weapon = weapons[player.currentWeapon];
+            if(keys['MouseLeft'] && weapon.auto) {
+                fireWeapon();
+            }
+            
+            // Render
+            render();
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ============================================
+        // INITIALIZATION
+        // ============================================
+        window.onload = () => {
+            initWebGL();
+            setupInput();
+            
+            minimapCanvas = document.getElementById('minimap');
+            minimapCtx = minimapCanvas.getContext('2d');
+        };
+    </script>
+</body>
+</html>
